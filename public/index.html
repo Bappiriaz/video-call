@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Group Video Call</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: #1a1a2e;
+            color: #fff;
+            height: 100vh;
+            display: flex;
+            flex-direction: column;
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            width: 100%;
+        }
+        
+        header {
+            background: #16213e;
+            padding: 15px 0;
+            text-align: center;
+            box-shadow: 0 4px 6px rgba(0, 0, 0, 0.1);
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: bold;
+            color: #4cc9f0;
+        }
+        
+        .join-screen {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            height: 80vh;
+        }
+        
+        .join-form {
+            background: #16213e;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.2);
+            width: 100%;
+            max-width: 400px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 500;
+        }
+        
+        input {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            background: #0f3460;
+            border-radius: 5px;
+            color: white;
+            font-size: 16px;
+        }
+        
+        button {
+            width: 100%;
+            padding: 12px;
+            background: #4cc9f0;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            font-size: 16px;
+            font-weight: 600;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #3aa8d0;
+        }
+        
+        .call-screen {
+            display: none;
+            flex-direction: column;
+            height: 100%;
+        }
+        
+        .participants {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+            gap: 20px;
+            padding: 20px 0;
+            flex: 1;
+            overflow-y: auto;
+        }
+        
+        .participant {
+            background: #16213e;
+            border-radius: 10px;
+            overflow: hidden;
+            position: relative;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+        }
+        
+        .video-container {
+            width: 100%;
+            height: 200px;
+            background: #0f3460;
+        }
+        
+        video {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+        }
+        
+        .participant-name {
+            position: absolute;
+            bottom: 10px;
+            left: 10px;
+            background: rgba(0, 0, 0, 0.6);
+            padding: 5px 10px;
+            border-radius: 5px;
+            font-size: 14px;
+        }
+        
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            padding: 15px;
+            background: #16213e;
+        }
+        
+        .control-btn {
+            width: 50px;
+            height: 50px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            background: #4cc9f0;
+            cursor: pointer;
+            border: none;
+            font-size: 20px;
+            transition: all 0.3s;
+        }
+        
+        .control-btn:hover {
+            transform: scale(1.1);
+        }
+        
+        .control-btn.muted {
+            background: #e94560;
+        }
+        
+        .leave-btn {
+            background: #e94560;
+        }
+        
+        .notification {
+            position: fixed;
+            top: 20px;
+            right: 20px;
+            padding: 15px 20px;
+            background: #4cc9f0;
+            color: white;
+            border-radius: 5px;
+            box-shadow: 0 4px 10px rgba(0, 0, 0, 0.2);
+            display: none;
+            z-index: 1000;
+        }
+        
+        @media (max-width: 768px) {
+            .participants {
+                grid-template-columns: 1fr;
+            }
+            
+            .controls {
+                flex-wrap: wrap;
+            }
+        }
+    </style>
+</head>
+<body>
+    <header>
+        <div class="container">
+            <div class="logo">GroupVideoCall</div>
+        </div>
+    </header>
+    
+    <div class="container">
+        <div class="join-screen" id="joinScreen">
+            <div class="join-form">
+                <h2 style="text-align: center; margin-bottom: 20px;">Join a Video Call</h2>
+                <div class="form-group">
+                    <label for="nameInput">Your Name</label>
+                    <input type="text" id="nameInput" placeholder="Enter your name">
+                </div>
+                <div class="form-group">
+                    <label for="roomInput">Room ID</label>
+                    <input type="text" id="roomInput" placeholder="Enter room ID">
+                </div>
+                <button id="joinButton">Join Call</button>
+            </div>
+        </div>
+        
+        <div class="call-screen" id="callScreen">
+            <div class="participants" id="participantsContainer">
+                <!-- Participants will be added here dynamically -->
+            </div>
+            
+            <div class="controls">
+                <button class="control-btn" id="micButton">🎤</button>
+                <button class="control-btn" id="cameraButton">📹</button>
+                <button class="control-btn" id="screenShareButton">🖥️</button>
+                <button class="control-btn leave-btn" id="leaveButton">📞</button>
+            </div>
+        </div>
+    </div>
+    
+    <div class="notification" id="notification"></div>
+
+    <script src="/socket.io/socket.io.js"></script>
+    <script>
+        // DOM Elements
+        const joinScreen = document.getElementById('joinScreen');
+        const callScreen = document.getElementById('callScreen');
+        const nameInput = document.getElementById('nameInput');
+        const roomInput = document.getElementById('roomInput');
+        const joinButton = document.getElementById('joinButton');
+        const participantsContainer = document.getElementById('participantsContainer');
+        const micButton = document.getElementById('micButton');
+        const cameraButton = document.getElementById('cameraButton');
+        const screenShareButton = document.getElementById('screenShareButton');
+        const leaveButton = document.getElementById('leaveButton');
+        const notification = document.getElementById('notification');
+        
+        // Global variables
+        let localStream = null;
+        let screenStream = null;
+        let socket = null;
+        let peers = {};
+        let roomId = '';
+        let userName = '';
+        let isMicOn = true;
+        let isCameraOn = true;
+        let isScreenSharing = false;
+        
+        // Initialize
+        function init() {
+            // Connect to signaling server
+            socket = io();
+            
+            // Set up event listeners
+            setupEventListeners();
+            
+            // Set up socket event handlers
+            setupSocketHandlers();
+        }
+        
+        // Set up UI event listeners
+        function setupEventListeners() {
+            joinButton.addEventListener('click', joinCall);
+            micButton.addEventListener('click', toggleMic);
+            cameraButton.addEventListener('click', toggleCamera);
+            screenShareButton.addEventListener('click', toggleScreenShare);
+            leaveButton.addEventListener('click', leaveCall);
+        }
+        
+        // Set up Socket.io event handlers
+        function setupSocketHandlers() {
+            socket.on('connect', () => {
+                showNotification('Connected to server');
+            });
+            
+            socket.on('user-joined', (data) => {
+                showNotification(`${data.name} joined the call`);
+                addParticipant(data.userId, data.name, false);
+                createOffer(data.userId);
+            });
+            
+            socket.on('user-left', (data) => {
+                showNotification(`${data.name} left the call`);
+                removeParticipant(data.userId);
+                if (peers[data.userId]) {
+                    peers[data.userId].close();
+                    delete peers[data.userId];
+                }
+            });
+            
+            socket.on('offer', async (data) => {
+                await handleOffer(data.offer, data.from);
+            });
+            
+            socket.on('answer', async (data) => {
+                await handleAnswer(data.answer, data.from);
+            });
+            
+            socket.on('ice-candidate', async (data) => {
+                await handleIceCandidate(data.candidate, data.from);
+            });
+        }
+        
+        // Join call function
+        async function joinCall() {
+            userName = nameInput.value.trim();
+            roomId = roomInput.value.trim();
+            
+            if (!userName || !roomId) {
+                showNotification('Please enter your name and room ID');
+                return;
+            }
+            
+            try {
+                // Get user media
+                localStream = await navigator.mediaDevices.getUserMedia({
+                    video: true,
+                    audio: true
+                });
+                
+                // Switch to call screen
+                joinScreen.style.display = 'none';
+                callScreen.style.display = 'flex';
+                
+                // Add local participant
+                addParticipant(socket.id, userName, true);
+                
+                // Join room
+                socket.emit('join-room', { roomId, userName });
+                
+                // Show notification
+                showNotification(`Joined room: ${roomId}`);
+            } catch (error) {
+                console.error('Error accessing media devices:', error);
+                showNotification('Error accessing camera/microphone');
+            }
+        }
+        
+        // Add participant to UI
+        function addParticipant(userId, name, isLocal) {
+            const participantDiv = document.createElement('div');
+            participantDiv.className = 'participant';
+            participantDiv.id = `participant-${userId}`;
+            
+            const videoContainer = document.createElement('div');
+            videoContainer.className = 'video-container';
+            
+            const videoElement = document.createElement('video');
+            videoElement.id = `video-${userId}`;
+            videoElement.autoplay = true;
+            videoElement.playsinline = true;
+            
+            if (isLocal) {
+                videoElement.muted = true;
+                videoElement.srcObject = localStream;
+            }
+            
+            const nameDiv = document.createElement('div');
+            nameDiv.className = 'participant-name';
+            nameDiv.textContent = name;
+            
+            videoContainer.appendChild(videoElement);
+            participantDiv.appendChild(videoContainer);
+            participantDiv.appendChild(nameDiv);
+            
+            participantsContainer.appendChild(participantDiv);
+        }
+        
+        // Remove participant from UI
+        function removeParticipant(userId) {
+            const participantElement = document.getElementById(`participant-${userId}`);
+            if (participantElement) {
+                participantsContainer.removeChild(participantElement);
+            }
+        }
+        
+        // Create WebRTC offer
+        async function createOffer(userId) {
+            const peerConnection = new RTCPeerConnection({
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' }
+                ]
+            });
+            
+            // Add local stream to peer connection
+            localStream.getTracks().forEach(track => {
+                peerConnection.addTrack(track, localStream);
+            });
+            
+            // Set up remote stream handling
+            peerConnection.ontrack = (event) => {
+                const remoteVideo = document.getElementById(`video-${userId}`);
+                if (remoteVideo && event.streams[0]) {
+                    remoteVideo.srcObject = event.streams[0];
+                }
+            };
+            
+            // Handle ICE candidates
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('ice-candidate', {
+                        candidate: event.candidate,
+                        to: userId,
+                        roomId
+                    });
+                }
+            };
+            
+            peers[userId] = peerConnection;
+            
+            try {
+                const offer = await peerConnection.createOffer();
+                await peerConnection.setLocalDescription(offer);
+                
+                socket.emit('offer', {
+                    offer,
+                    to: userId,
+                    roomId
+                });
+            } catch (error) {
+                console.error('Error creating offer:', error);
+            }
+        }
+        
+        // Handle incoming offer
+        async function handleOffer(offer, from) {
+            const peerConnection = new RTCPeerConnection({
+                iceServers: [
+                    { urls: 'stun:stun.l.google.com:19302' },
+                    { urls: 'stun:stun1.l.google.com:19302' }
+                ]
+            });
+            
+            // Add local stream to peer connection
+            localStream.getTracks().forEach(track => {
+                peerConnection.addTrack(track, localStream);
+            });
+            
+            // Set up remote stream handling
+            peerConnection.ontrack = (event) => {
+                const remoteVideo = document.getElementById(`video-${from}`);
+                if (remoteVideo && event.streams[0]) {
+                    remoteVideo.srcObject = event.streams[0];
+                }
+            };
+            
+            // Handle ICE candidates
+            peerConnection.onicecandidate = (event) => {
+                if (event.candidate) {
+                    socket.emit('ice-candidate', {
+                        candidate: event.candidate,
+                        to: from,
+                        roomId
+                    });
+                }
+            };
+            
+            peers[from] = peerConnection;
+            
+            try {
+                await peerConnection.setRemoteDescription(offer);
+                const answer = await peerConnection.createAnswer();
+                await peerConnection.setLocalDescription(answer);
+                
+                socket.emit('answer', {
+                    answer,
+                    to: from,
+                    roomId
+                });
+            } catch (error) {
+                console.error('Error handling offer:', error);
+            }
+        }
+        
+        // Handle incoming answer
+        async function handleAnswer(answer, from) {
+            const peerConnection = peers[from];
+            if (peerConnection) {
+                try {
+                    await peerConnection.setRemoteDescription(answer);
+                } catch (error) {
+                    console.error('Error handling answer:', error);
+                }
+            }
+        }
+        
+        // Handle ICE candidate
+        async function handleIceCandidate(candidate, from) {
+            const peerConnection = peers[from];
+            if (peerConnection) {
+                try {
+                    await peerConnection.addIceCandidate(candidate);
+                } catch (error) {
+                    console.error('Error adding ICE candidate:', error);
+                }
+            }
+        }
+        
+        // Toggle microphone
+        function toggleMic() {
+            if (localStream) {
+                const audioTracks = localStream.getAudioTracks();
+                audioTracks.forEach(track => {
+                    track.enabled = !track.enabled;
+                });
+                
+                isMicOn = !isMicOn;
+                micButton.classList.toggle('muted', !isMicOn);
+                
+                showNotification(isMicOn ? 'Microphone on' : 'Microphone off');
+            }
+        }
+        
+        // Toggle camera
+        function toggleCamera() {
+            if (localStream) {
+                const videoTracks = localStream.getVideoTracks();
+                videoTracks.forEach(track => {
+                    track.enabled = !track.enabled;
+                });
+                
+                isCameraOn = !isCameraOn;
+                cameraButton.classList.toggle('muted', !isCameraOn);
+                
+                showNotification(isCameraOn ? 'Camera on' : 'Camera off');
+            }
+        }
+        
+        // Toggle screen sharing
+        async function toggleScreenShare() {
+            try {
+                if (!isScreenSharing) {
+                    screenStream = await navigator.mediaDevices.getDisplayMedia({
+                        video: true
+                    });
+                    
+                    // Replace video track in all peer connections
+                    const videoTrack = screenStream.getVideoTracks()[0];
+                    for (const userId in peers) {
+                        const sender = peers[userId].getSenders().find(s => 
+                            s.track && s.track.kind === 'video'
+                        );
+                        if (sender) {
+                            sender.replaceTrack(videoTrack);
+                        }
+                    }
+                    
+                    // Replace local video track
+                    const localVideo = document.getElementById(`video-${socket.id}`);
+                    if (localVideo) {
+                        localStream.removeTrack(localStream.getVideoTracks()[0]);
+                        localStream.addTrack(videoTrack);
+                        localVideo.srcObject = localStream;
+                    }
+                    
+                    isScreenSharing = true;
+                    screenShareButton.classList.add('muted');
+                    showNotification('Screen sharing started');
+                    
+                    // Handle when screen sharing stops
+                    videoTrack.onended = () => {
+                        toggleScreenShare();
+                    };
+                } else {
+                    // Switch back to camera
+                    const cameraStream = await navigator.mediaDevices.getUserMedia({
+                        video: true
+                    });
+                    const cameraVideoTrack = cameraStream.getVideoTracks()[0];
+                    
+                    // Replace video track in all peer connections
+                    for (const userId in peers) {
+                        const sender = peers[userId].getSenders().find(s => 
+                            s.track && s.track.kind === 'video'
+                        );
+                        if (sender) {
+                            sender.replaceTrack(cameraVideoTrack);
+                        }
+                    }
+                    
+                    // Replace local video track
+                    const localVideo = document.getElementById(`video-${socket.id}`);
+                    if (localVideo) {
+                        localStream.removeTrack(localStream.getVideoTracks()[0]);
+                        localStream.addTrack(cameraVideoTrack);
+                        localVideo.srcObject = localStream;
+                    }
+                    
+                    // Stop screen stream
+                    screenStream.getTracks().forEach(track => track.stop());
+                    screenStream = null;
+                    
+                    isScreenSharing = false;
+                    screenShareButton.classList.remove('muted');
+                    showNotification('Screen sharing stopped');
+                }
+            } catch (error) {
+                console.error('Error toggling screen share:', error);
+                showNotification('Error sharing screen');
+            }
+        }
+        
+        // Leave call
+        function leaveCall() {
+            // Close all peer connections
+            for (const userId in peers) {
+                peers[userId].close();
+            }
+            peers = {};
+            
+            // Stop local media streams
+            if (localStream) {
+                localStream.getTracks().forEach(track => track.stop());
+                localStream = null;
+            }
+            
+            if (screenStream) {
+                screenStream.getTracks().forEach(track => track.stop());
+                screenStream = null;
+            }
+            
+            // Emit leave event
+            socket.emit('leave-room', { roomId, userName });
+            
+            // Reset UI
+            participantsContainer.innerHTML = '';
+            callScreen.style.display = 'none';
+            joinScreen.style.display = 'flex';
+            
+            // Reset states
+            isMicOn = true;
+            isCameraOn = true;
+            isScreenSharing = false;
+            
+            micButton.classList.remove('muted');
+            cameraButton.classList.remove('muted');
+            screenShareButton.classList.remove('muted');
+            
+            showNotification('Left the call');
+        }
+        
+        // Show notification
+        function showNotification(message) {
+            notification.textContent = message;
+            notification.style.display = 'block';
+            
+            setTimeout(() => {
+                notification.style.display = 'none';
+            }, 3000);
+        }
+        
+        // Initialize the application
+        init();
+    </script>
+</body>
+</html>
